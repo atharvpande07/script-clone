@@ -1,0 +1,209 @@
+Document 2: Technical Requirements Document (TRD)
+1. Technology Stack
+Framework: Next.js (App Router, Static Export output: 'export') or Vite + React
+Language: TypeScript (Strict type checks)
+Styling: Tailwind CSS + Shadcn UI components
+Canvas Engine: HTML5 2D Canvas API (hardware-accelerated)
+Noise Generation: simplex-noise (for organic wrist drift)
+PDF Compilation: jspdf (300 DPI image-to-PDF embedding)
+Local Storage: idb-keyval (lightweight wrapper for IndexedDB)
+Image Processing (Client-Side): Canvas API / pure JS thresholding (Otsu method)
+2. Data Models (TypeScript Interfaces)
+TypeScript
+// Glyph Data Structures
+export interface GlyphVariation {
+  id: string; // e.g., "e_1", "e_2", "e_3"
+  char: string; // e.g., "e"
+  dataUrl: string; // Base64 transparent PNG
+  width: number;
+  height: number;
+}
+
+export interface UserHandwritingProfile {
+  id: string;
+  name: string;
+  createdAt: number;
+  baselineOffset: number; // Base pixel alignment
+  letterSpacing: number; // Space between characters
+  wordSpacing: number; // Space between words
+  glyphs: Record<string, GlyphVariation[]>; // Char -> array of variations
+}
+
+// Assignment Rendering Configuration
+export interface RenderConfig {
+  paperType: 'ruled' | 'plain' | 'grid';
+  lineSpacing: number; // e.g., 32px
+  marginTop: number;
+  marginLeft: number;
+  marginRight: number;
+  marginBottom: number;
+  questionColor: string; // Hex (e.g., "#121212")
+  answerColor: string; // Hex (e.g., "#1d3557")
+  jitterIntensity: number; // Scaling factor for Perlin drift (0.0 - 2.0)
+  inkBleedOpacity: number; // 0.85 - 0.95
+}
+3. Core Algorithms & Implementation Logic
+A. Template Segmentation & Extraction
+Target Grid: The calibration PDF defines an 
+8
+×
+10
+8×10
+ fixed matrix.
+Registration Marks: 4 solid squares (
+20
+×
+20
+20×20
+ px) at the extreme corners of the template.
+Deskewing / Normalization:
+Canvas detects registration marks via luminance thresholding.
+Calculates perspective tilt angle 
+θ
+=
+arctan
+⁡
+2
+(
+y
+2
+−
+y
+1
+,
+x
+2
+−
+x
+1
+)
+θ=arctan2(y 
+2
+​
+ −y 
+1
+​
+ ,x 
+2
+​
+ −x 
+1
+​
+ )
+.
+Applies reverse affine rotation to orient the canvas precisely upright.
+Binarization & Background Removal:
+Converts image to grayscale.
+Runs an adaptive threshold filter to drop paper color to pure #FFFFFF and convert paper ink to pure black with alpha transparency.
+Slices predetermined bounding boxes 
+[
+x
+,
+y
+,
+w
+,
+h
+]
+[x,y,w,h]
+ into discrete glyph images.
+B. The Imperfection & Typesetting Engine
+The text renderer reads Markdown lines iteratively:
+TypeScript
+function renderTextToCanvas(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  profile: UserHandwritingProfile,
+  config: RenderConfig
+) {
+  let cursorX = config.marginLeft;
+  let cursorY = config.marginTop;
+  const simplex = new SimplexNoise();
+  let step = 0;
+
+  // Split lines and words
+  const words = text.split(" ");
+
+  words.forEach((word) => {
+    const wordWidth = calculateWordWidth(word, profile);
+
+    // Page margin wrap check
+    if (cursorX + wordWidth > CANVAS_WIDTH - config.marginRight) {
+      cursorX = config.marginLeft + (simplex.noise2D(step, 0) * 8); // Organic line start
+      cursorY += config.lineSpacing;
+    }
+
+    // Render characters
+    for (const char of word) {
+      const glyphVariants = profile.glyphs[char] || profile.glyphs[char.toLowerCase()];
+      if (!glyphVariants) {
+        cursorX += profile.letterSpacing;
+        continue;
+      }
+
+      // 1. Pick alternate glyph (cycle variations)
+      const glyph = getNextVariant(glyphVariants);
+
+      // 2. Calculate organic noise
+      const dy = simplex.noise2D(step * 0.1, 1) * config.jitterIntensity;
+      const angle = (simplex.noise2D(step * 0.05, 2) * 1.5) * (Math.PI / 180);
+
+      // 3. Draw glyph with transformations
+      ctx.save();
+      ctx.translate(cursorX, cursorY + dy);
+      ctx.rotate(angle);
+      ctx.globalAlpha = config.inkBleedOpacity;
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(glyph.imgElement, 0, -glyph.height, glyph.width, glyph.height);
+      ctx.restore();
+
+      cursorX += glyph.width + profile.letterSpacing + (simplex.noise2D(step, 3) * 0.5);
+      step++;
+    }
+
+    // Add space between words
+    cursorX += profile.wordSpacing;
+  });
+}
+C. 300 DPI Multi-Page PDF Generation
+Canvas resolution is mathematically scaled to:
+Width
+=
+8.27
+ in
+×
+300
+ DPI
+≈
+2480
+ px
+Width=8.27 in×300 DPI≈2480 px
+
+Height
+=
+11.69
+ in
+×
+300
+ DPI
+≈
+3508
+ px
+Height=11.69 in×300 DPI≈3508 px
+When content height overflows page boundary (cursorY > CANVAS_HEIGHT - marginBottom), a new Canvas instance (Page 
+N
++
+1
+N+1
+) is spawned.
+On export:
+TypeScript
+import { jsPDF } from 'jspdf';
+
+const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+canvases.forEach((canvas, index) => {
+  if (index > 0) doc.addPage();
+  const imgData = canvas.toDataURL('image/jpeg', 0.95);
+  doc.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+});
+doc.save('assignment.pdf');

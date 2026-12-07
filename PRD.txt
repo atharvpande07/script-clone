@@ -1,0 +1,85 @@
+Document 1: Product Requirements Document (PRD)
+Project Name: ScriptClone (Open-Source Handwritten Assignment Generator)
+Target Architecture: 100% Client-Side Web Application ($0 Operating Cost)
+License: MIT (Open Source)
+1. Executive Summary
+ScriptClone enables students to convert typed assignment text (Q&A) into hyper-realistic, human-like handwritten pages using their own unique handwriting. The application extracts character glyphs from an uploaded calibration sheet, applies natural human writing imperfections (baseline jitter, letter alternates, ink blending), and compiles a print-ready, 300 DPI PDF formatted for standard college loose-leaf/notebook paper.
+2. Core Problem & Value Proposition
+The Problem: Instructors enforce physical, handwritten assignments to prevent digital copying. Typing answers via AI or word processors still forces the student to spend hours manually writing them out onto physical paper.
+The Solution: A strictly client-side application that maps the student's exact physical strokes and typesets full assignments into printable documents indistinguishable from real ballpoint/gel-pen handwriting.
+3. User Personas
+Primary Persona: College / High School Student.
+Uses AI tools (ChatGPT, Claude) to prepare homework solutions.
+Needs to submit physical handwritten pages.
+Owns or has access to a standard color inkjet/laser printer.
+4. Feature Specifications
+F1: Calibration Sheet Generation & Ingestion
+Template Generator: Downloadable vector PDF containing an aligned grid with boxes for:
+Uppercase letters (
+A
+–
+Z
+A–Z
+)
+Lowercase letters (
+a
+–
+z
+a–z
+) with 3 variations per letter (
+a
+1
+,
+a
+2
+,
+a
+3
+a 
+1
+​
+ ,a 
+2
+​
+ ,a 
+3
+​
+ 
+)
+Numerals (
+0
+–
+9
+0–9
+)
+Standard punctuation and mathematical operators (+, -, =, (, ), %, etc.)
+4 high-contrast corner registration marks (for auto-deskewing).
+Ingestion Module: User snaps a photo/scan of their filled template and uploads it. The app automatically cleans shadows, levels the ink, and extracts character cutouts.
+F2: Profile & Storage Engine
+Stores the processed glyph dataset locally in the browser (IndexedDB).
+Allows exporting/importing the profile as a portable .json file containing base64/SVG glyph data.
+Zero telemetry / Zero external data transmission: Guarantees absolute student privacy.
+F3: "Bring Your Own Q&A" (BYOQA) Markdown Editor
+Split-screen interface: Markdown Input on the left, Real-Time Canvas Render on the right.
+Automated dual-pen parsing:
+Headers / Q: / Question [0-9]: tags default to Black Gel Pen (#18181b).
+Body / A: / Answer paragraphs default to Blue Ballpoint Pen (#1e3a5f).
+Markdown support for lists (-, 1.), bolding, indentations, and user-defined vertical blank spacers (for manually sketching diagrams later).
+F4: Human Imperfection & Physics Engine
+Character Round-Robin / Alternates: Sequentially cycles through the 3 variations of lowercase letters to eliminate the "cloned font" effect.
+Simplex/Perlin Baseline Drift: Replaces pure random noise with continuous organic curves that simulate arm and wrist movement across the page.
+Margin Fatigue: Gradually drifts the left margin 2–4% to the right toward the bottom of the page.
+Ink Physics: Canvas composite operations apply slight transparency and bleed over background notebook lines.
+F5: Multi-Page 300 DPI PDF Exporter
+Automatically paginates long assignments onto successive A4 sheets with margin rules.
+Renders at exact print dimensions (
+2480
+×
+3508
+2480×3508
+ pixels for A4 @ 300 DPI).
+One-click download of the complete multi-page PDF.
+5. Non-Goals (Out of Scope)
+No internal question answering or web scraping: Content is solely provided by the user.
+No user accounts / cloud databases: All storage relies on browser memory/IndexedDB.
+No paid API integrations: No OpenAI, Gemini, or AWS dependencies.

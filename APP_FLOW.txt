@@ -1,0 +1,78 @@
+1. User Journey Flowchart
+Text
+[Landing / Setup View]
+       │
+       ├── Profile Found in IndexedDB?
+       │        ├── YES ──> [Assignment Workspace]
+       │        └── NO  ──> [Onboarding: Calibration Wizard]
+       │
+[Onboarding: Calibration Wizard]
+       │
+       ├── 1. Click "Download Template PDF"
+       ├── 2. User fills template with real pen & uploads photo (.png/.jpg)
+       ├── 3. System auto-aligns, strips paper background, & slices letters
+       ├── 4. Visual Verification: Preview test sentence in generated handwriting
+       └── 5. Click "Save Profile" ──> Direct to [Assignment Workspace]
+       │
+[Assignment Workspace (Split Screen)]
+       │
+       ├── [Left Panel: Input & Controls]
+       │     ├── Text Input (Markdown supported)
+       │     ├── Auto-tag styling (Q: Black Ink / A: Blue Ink)
+       │     ├── Add Diagram Spacer button
+       │     └── Sliders: Jitter, Spacing, Line Height
+       │
+       ├── [Right Panel: Live Document Preview]
+       │     ├── Rendered on textured lined paper
+       │     ├── Real-time page breaks (Page 1 of N)
+       │     └── Responsive Zoom / Pan controls
+       │
+       └── [Action Bar]
+             └── Click "Export Printable PDF" ──> Compiles 300 DPI file ──> Browser Download
+2. Screen-by-Screen Specifications
+Screen 1: The Calibration Wizard (/calibrate)
+State A: Download. Simple CTA: "Download A4 Calibration Sheet (PDF)". Contains explicit instructions: "Use a black or dark blue pen. Write naturally inside the box lines."
+State B: Upload Dropzone. Supports drag-and-drop or camera capture.
+State C: Verification Screen. Shows a mini character grid of the extracted letters. Allows the student to manually re-draw or re-upload a single character if one box was smudged.
+Test Field: An input box that lets the student type anything to test their handwriting preview instantly.
+Screen 2: The Main Assignment Workspace (/workspace)
+Left Column (Editor - 40% Viewport Width)
+Styling Toolbar: Pen color selector (Black/Blue toggle), Line type picker (Lined, Plain, Graph).
+Textarea / Markdown Editor:
+Placeholder:
+Markdown
+Q1: What are the primary laws of Thermodynamics?
+A1: The First Law of Thermodynamics states that energy cannot be created or destroyed...
+
+[spacer: 4cm] <!-- Leaves clean space for hand-drawn physics diagram -->
+
+Q2: Define Entropy.
+A2: Entropy is a measure of the disorder of a system...
+Right Column (Viewport Canvas - 60% Viewport Width)
+Interactive multi-page stack rendering the realistic canvas sheets.
+Page counter pill: "Page 1 of 2", with page transition lines.
+Sticky bottom action bar:
+Reset Text
+Download PDF (300 DPI) (Displays an animated progress bar while rendering multiple large canvases).
+3. Edge Cases & Handling Strategies
+Edge Case	Failure Point	System Action / Resolution
+Missing Glyph	Student leaves a symbol (e.g., %) blank on the template.	Fallback to a standard pre-packaged open-source handwritten font glyph (e.g., Caveat or Shadows Into Light) tinted to match the ink color.
+Rotated Photo	Student uploads the template upside down or sideways.	Registration marks are asymmetric (e.g., Top-Left has a double circle). System identifies orientation and rotates 
+90
+∘
+/
+180
+∘
+90 
+∘
+ /180 
+∘
+ 
+ prior to slicing.
+Shadows on Upload	Bad room lighting causes dark gradient across the page.	Use an Adaptive Local Thresholding algorithm (comparing pixels to neighboring 
+15
+×
+15
+15×15
+ blocks) rather than a global threshold. Eliminates room shadows completely.
+Memory Limit	Assignment exceeds 10 pages; browser crashes trying to hold ten 300 DPI canvases simultaneously.	Render pages sequentially on an offscreen canvas, compress immediately into the jsPDF instance, and release memory with canvas.width = 0 between pages.
